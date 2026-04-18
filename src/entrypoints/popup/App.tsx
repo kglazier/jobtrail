@@ -4,16 +4,23 @@ import { useTheme } from '../../hooks/useTheme';
 import { StatusBadge } from '../../components/StatusBadge';
 import { JobForm } from '../../components/JobForm';
 import { timeAgo } from '../../utils/dates';
+import type { ParsedJobData } from '../../types/job';
 import { type JobStatus } from '../../types/job';
 
 export default function App() {
-  const { jobs, isLoaded, init } = useJobStore();
+  const { jobs, isLoaded, init, addJob, getJobByUrl } = useJobStore();
   const [showForm, setShowForm] = useState(false);
+  const [detected, setDetected] = useState<ParsedJobData | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   useTheme();
 
   useEffect(() => {
     init();
+    // Ask background for detected job on current tab
+    browser.runtime.sendMessage({ type: 'GET_DETECTED_JOB' }).then((resp: any) => {
+      if (resp?.detected) setDetected(resp.detected);
+    }).catch(() => {});
   }, [init]);
 
   if (!isLoaded) {
@@ -23,6 +30,15 @@ export default function App() {
       </div>
     );
   }
+
+  const existingJob = detected ? getJobByUrl(detected.url) : null;
+
+  const handleSaveDetected = async () => {
+    if (!detected || saveStatus === 'saving') return;
+    setSaveStatus('saving');
+    await addJob(detected);
+    setSaveStatus('saved');
+  };
 
   const statusCounts = jobs.reduce(
     (acc, job) => {
@@ -49,6 +65,42 @@ export default function App() {
           </span>
         </div>
       </div>
+
+      {/* Detected job on current page */}
+      {detected && (
+        <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
+          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-blue-600 dark:text-blue-400">
+            Job detected on this page
+          </p>
+          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{detected.title}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {detected.company}{detected.location ? ` · ${detected.location}` : ''}
+          </p>
+          {detected.salary && (
+            <p className="mt-0.5 text-xs text-green-600 dark:text-green-400">{detected.salary}</p>
+          )}
+          <div className="mt-2">
+            {existingJob ? (
+              <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>Already tracked:</span>
+                <StatusBadge status={existingJob.status} />
+              </div>
+            ) : saveStatus === 'saved' ? (
+              <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Saved!
+              </div>
+            ) : (
+              <button onClick={handleSaveDetected} disabled={saveStatus === 'saving'}
+                className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-70">
+                {saveStatus === 'saving' ? 'Saving...' : 'Save to JobTrail'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Status summary */}
       {jobs.length > 0 && (
@@ -102,11 +154,11 @@ export default function App() {
       )}
 
       {/* Empty state */}
-      {jobs.length === 0 && !showForm && (
+      {jobs.length === 0 && !showForm && !detected && (
         <div className="px-4 py-6 text-center">
           <p className="text-sm text-gray-500 dark:text-gray-400">No jobs tracked yet.</p>
           <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-            Add one manually or visit a job posting to auto-detect it.
+            Visit a job posting and click this icon to save it.
           </p>
         </div>
       )}

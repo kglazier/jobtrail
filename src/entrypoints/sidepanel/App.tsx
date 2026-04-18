@@ -7,6 +7,7 @@ import { AnalyticsView } from '../../components/AnalyticsView';
 import { SettingsView } from '../../components/SettingsView';
 import { JobForm } from '../../components/JobForm';
 import { JobEditModal } from '../../components/JobEditModal';
+import { DetectedJobBanner } from '../../components/DetectedJobBanner';
 import type { JobApplication } from '../../types/job';
 
 type Tab = 'kanban' | 'list' | 'stats' | 'settings' | 'add';
@@ -73,6 +74,9 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {/* Detected job banner */}
+      <DetectedJobBanner />
 
       {/* Content */}
       <div className="flex-1 overflow-hidden">

@@ -1,8 +1,4 @@
 import { useDroppable } from '@dnd-kit/core';
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
 import { JobCard } from './JobCard';
 import { STATUS_LABELS, STATUS_COLORS, type JobStatus, type JobApplication } from '../types/job';
 
@@ -39,19 +35,14 @@ export function KanbanColumn({
       </div>
 
       <div ref={setNodeRef} className="flex-1 space-y-1.5 overflow-y-auto px-1.5 pb-1.5" style={{ minHeight: '48px' }}>
-        <SortableContext
-          items={jobs.map((j) => j.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          {jobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              onDelete={onDeleteJob}
-              onEdit={onEditJob}
-            />
-          ))}
-        </SortableContext>
+        {jobs.map((job) => (
+          <JobCard
+            key={job.id}
+            job={job}
+            onDelete={onDeleteJob}
+            onEdit={onEditJob}
+          />
+        ))}
         {jobs.length === 0 && (
           <div className="flex h-10 items-center justify-center rounded border-2 border-dashed border-gray-200 text-[10px] text-gray-400 dark:border-gray-700 dark:text-gray-600">
             Drop here

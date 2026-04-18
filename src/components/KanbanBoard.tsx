@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   DndContext,
   DragOverlay,
-  closestCorners,
   PointerSensor,
   useSensor,
   useSensors,
@@ -10,7 +9,6 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { KanbanColumn } from './KanbanColumn';
-import { JobCard } from './JobCard';
 import { useJobStore } from '../utils/store';
 import type { JobApplication, JobStatus } from '../types/job';
 
@@ -23,7 +21,7 @@ export function KanbanBoard({ onEditJob }: KanbanBoardProps) {
   const [activeJob, setActiveJob] = useState<JobApplication | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
 
   const jobsByStatus = settings.kanbanColumns.reduce(
@@ -44,23 +42,14 @@ export function KanbanBoard({ onEditJob }: KanbanBoardProps) {
     const { active, over } = event;
     if (!over) return;
 
-    const jobId = active.id as string;
+    const jobId = String(active.id);
     const job = jobs.find((j) => j.id === jobId);
     if (!job) return;
 
-    // The "over" target is either a column (droppable ID = status) or another card
-    let targetStatus: JobStatus;
+    const targetStatus = String(over.id) as JobStatus;
 
-    if (settings.kanbanColumns.includes(over.id as JobStatus)) {
-      targetStatus = over.id as JobStatus;
-    } else {
-      // Dropped on another card — find which column that card belongs to
-      const overJob = jobs.find((j) => j.id === over.id);
-      if (!overJob) return;
-      targetStatus = overJob.status;
-    }
-
-    if (job.status !== targetStatus) {
+    // over.id should be a column status since columns are the only droppables
+    if (settings.kanbanColumns.includes(targetStatus) && job.status !== targetStatus) {
       updateStatus(jobId, targetStatus);
     }
   };
@@ -74,7 +63,6 @@ export function KanbanBoard({ onEditJob }: KanbanBoardProps) {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
@@ -89,9 +77,16 @@ export function KanbanBoard({ onEditJob }: KanbanBoardProps) {
           />
         ))}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={null}>
         {activeJob ? (
-          <JobCard job={activeJob} onDelete={() => {}} onEdit={() => {}} />
+          <div className="w-36 rounded-md border border-blue-400 bg-white p-2 shadow-lg dark:bg-gray-800">
+            <p className="truncate text-xs font-medium text-gray-900 dark:text-gray-100">
+              {activeJob.title}
+            </p>
+            <p className="truncate text-[10px] text-gray-500 dark:text-gray-400">
+              {activeJob.company}
+            </p>
+          </div>
         ) : null}
       </DragOverlay>
     </DndContext>

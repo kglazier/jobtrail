@@ -1,40 +1,36 @@
 import { createLinkedInParser } from '../utils/parsers/linkedin';
-import { injectSaveButton, notifyJobDetected } from '../utils/content-script-ui';
 
 export default defineContentScript({
   matches: ['*://*.linkedin.com/jobs/*'],
   runAt: 'document_idle',
 
   main() {
-    let cleanup: (() => void) | null = null;
-
-    function tryInject() {
+    // Just detect and parse — the popup/side panel handles the UI
+    function detect() {
       const parser = createLinkedInParser();
       if (!parser.isJobPage()) return;
 
       const jobData = parser.parse();
-      if (!jobData || !jobData.title) return;
+      if (!jobData?.title) return;
 
-      notifyJobDetected(jobData);
-      cleanup?.();
-      cleanup = injectSaveButton(jobData, [
-        '.job-details-jobs-unified-top-card__container--two-pane',
-        '.jobs-unified-top-card__content--two-pane',
-        '.top-card-layout__entity-info',
-        '.jobs-details__main-content h1',
-      ]);
+      browser.runtime.sendMessage({ type: 'JOB_DETECTED', data: jobData }).catch(() => {});
     }
 
-    // Initial inject
-    tryInject();
+    // Retry since LinkedIn loads content async
+    let attempts = 0;
+    function tryDetect() {
+      detect();
+      if (++attempts < 5) setTimeout(tryDetect, 1000);
+    }
+    tryDetect();
 
-    // LinkedIn is a SPA — watch for URL changes
+    // SPA navigation
     let lastUrl = window.location.href;
     const observer = new MutationObserver(() => {
       if (window.location.href !== lastUrl) {
         lastUrl = window.location.href;
-        // Wait for DOM to settle after navigation
-        setTimeout(tryInject, 1000);
+        attempts = 0;
+        setTimeout(tryDetect, 500);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });

@@ -1,36 +1,31 @@
 import { createGlassdoorParser } from '../utils/parsers/glassdoor';
-import { injectSaveButton, notifyJobDetected } from '../utils/content-script-ui';
 
 export default defineContentScript({
   matches: ['*://*.glassdoor.com/*', '*://*.glassdoor.co.uk/*'],
   runAt: 'document_idle',
 
   main() {
-    let cleanup: (() => void) | null = null;
-
-    function tryInject() {
+    function detect() {
       const parser = createGlassdoorParser();
       if (!parser.isJobPage()) return;
-
       const jobData = parser.parse();
-      if (!jobData || !jobData.title) return;
-
-      notifyJobDetected(jobData);
-      cleanup?.();
-      cleanup = injectSaveButton(jobData, [
-        '[data-test="job-title"]',
-        '.job-title',
-        'h1',
-      ]);
+      if (!jobData?.title) return;
+      browser.runtime.sendMessage({ type: 'JOB_DETECTED', data: jobData }).catch(() => {});
     }
 
-    tryInject();
+    let attempts = 0;
+    function tryDetect() {
+      detect();
+      if (++attempts < 5) setTimeout(tryDetect, 1000);
+    }
+    tryDetect();
 
     let lastUrl = window.location.href;
     const observer = new MutationObserver(() => {
       if (window.location.href !== lastUrl) {
         lastUrl = window.location.href;
-        setTimeout(tryInject, 800);
+        attempts = 0;
+        setTimeout(tryDetect, 500);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });

@@ -1,5 +1,4 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { useDraggable } from '@dnd-kit/core';
 import { timeAgo } from '../utils/dates';
 import type { JobApplication } from '../types/job';
 
@@ -10,20 +9,12 @@ interface JobCardProps {
 }
 
 export function JobCard({ job, onDelete, onEdit }: JobCardProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: job.id, data: { job } });
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({ id: job.id });
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  };
+  const style = transform
+    ? { transform: `translate(${transform.x}px, ${transform.y}px)`, opacity: isDragging ? 0.4 : 1 }
+    : undefined;
 
   return (
     <div
@@ -42,10 +33,8 @@ export function JobCard({ job, onDelete, onEdit }: JobCardProps) {
         </div>
         <div className="flex shrink-0 gap-1 opacity-0 group-hover:opacity-100">
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(job);
-            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onEdit(job); }}
             className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             title="Edit"
           >
@@ -54,10 +43,8 @@ export function JobCard({ job, onDelete, onEdit }: JobCardProps) {
             </svg>
           </button>
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(job.id);
-            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onDelete(job.id); }}
             className="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/30"
             title="Delete"
           >
@@ -83,10 +70,8 @@ export function JobCard({ job, onDelete, onEdit }: JobCardProps) {
       {job.tags.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {job.tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-700 dark:text-gray-400"
-            >
+            <span key={tag}
+              className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-700 dark:text-gray-400">
               {tag}
             </span>
           ))}

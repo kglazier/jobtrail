@@ -1,8 +1,6 @@
 import { createGenericParser } from '../utils/parsers/generic';
-import { injectSaveButton, notifyJobDetected } from '../utils/content-script-ui';
 
 export default defineContentScript({
-  // Cover additional popular job boards not handled by site-specific scripts
   matches: [
     '*://*.ziprecruiter.com/*',
     '*://*.dice.com/*',
@@ -23,11 +21,8 @@ export default defineContentScript({
   main() {
     const parser = createGenericParser();
     if (!parser.isJobPage()) return;
-
     const jobData = parser.parse();
-    if (!jobData || !jobData.title) return;
-
-    notifyJobDetected(jobData);
-    injectSaveButton(jobData, ['h1', 'h2']);
+    if (!jobData?.title) return;
+    browser.runtime.sendMessage({ type: 'JOB_DETECTED', data: jobData }).catch(() => {});
   },
 });

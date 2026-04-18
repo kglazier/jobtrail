@@ -1,14 +1,17 @@
 import { jobsStorage } from '../utils/storage';
 import type { Message } from '../types/messages';
-import type { JobApplication } from '../types/job';
+import type { JobApplication, ParsedJobData } from '../types/job';
 import { nanoid } from 'nanoid';
+
+// Store the most recently detected job per tab
+const detectedJobs = new Map<number, ParsedJobData>();
 
 export default defineBackground(() => {
   // Open side panel when extension icon is clicked
   browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
   browser.runtime.onMessage.addListener(
-    (message: Message, _sender, sendResponse) => {
+    (message: Message, sender, sendResponse) => {
       switch (message.type) {
         case 'SAVE_JOB': {
           jobsStorage.getValue().then((jobs) => {
@@ -32,7 +35,7 @@ export default defineBackground(() => {
               sendResponse({ success: true, job, alreadySaved: false });
             });
           });
-          return true; // async response
+          return true;
         }
 
         case 'GET_JOB_STATUS': {
@@ -44,12 +47,43 @@ export default defineBackground(() => {
         }
 
         case 'JOB_DETECTED': {
-          // Update badge to show a job is detectable on this page
-          browser.action.setBadgeText({ text: '!' });
-          browser.action.setBadgeBackgroundColor({ color: '#3b82f6' });
+          const tabId = sender.tab?.id;
+          if (tabId != null) {
+            detectedJobs.set(tabId, message.data);
+          }
+          // Show badge indicator
+          browser.action.setBadgeText({ text: '+', tabId: tabId });
+          browser.action.setBadgeBackgroundColor({ color: '#2563eb', tabId: tabId });
+
+          // Forward to side panel / popup so they can show the banner live
+          browser.runtime
+            .sendMessage({ type: 'JOB_DETECTED', data: message.data })
+            .catch(() => {});
           break;
+        }
+
+        case 'GET_DETECTED_JOB': {
+          browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+            const tabId = tabs[0]?.id;
+            const detected = tabId != null ? detectedJobs.get(tabId) ?? null : null;
+            sendResponse({ detected });
+          });
+          return true;
         }
       }
     },
   );
+
+  // When the user switches tabs, notify the side panel of any detected job
+  browser.tabs.onActivated.addListener(({ tabId }) => {
+    const detected = detectedJobs.get(tabId) ?? null;
+    browser.runtime
+      .sendMessage({ type: 'JOB_DETECTED', data: detected })
+      .catch(() => {});
+  });
+
+  // Clean up when tabs close
+  browser.tabs.onRemoved.addListener((tabId) => {
+    detectedJobs.delete(tabId);
+  });
 });
